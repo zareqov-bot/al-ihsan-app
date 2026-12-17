@@ -1,0 +1,42 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to fetch AlIhsan-v5.1-iOS-Builder.zip and upload AL-IHSAN.ipa"
+        required: false
+        default: "v5.1"
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Download iOS Builder ZIP from Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event.inputs.tag || 'v5.1' }}"
+          mkdir -p ios_work
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern "*iOS-Builder.zip" --dir ios_work
+          cd ios_work
+          unzip -q *iOS-Builder.zip
+
+      - name: Install XcodeGen & Build Unsigned IPA
+        run: |
+          cd ios_work
+          brew install xcodegen
+          chmod +x build_ipa.sh
+          ./build_ipa.sh
+          cp AlIhsan-v*.ipa AL-IHSAN.ipa
+          ls -lh AL-IHSAN.ipa
+
+      - name: Upload AL-IHSAN.ipa to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event.inputs.tag || 'v5.1' }}"
+          gh release upload "$TAG" ios_work/AL-IHSAN.ipa --repo "${{ github.repository }}" --clobber
